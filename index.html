@@ -1,0 +1,1332 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CatDown</title>
+<style>
+  :root { --rosa:#ff4696; --verde:#28ff78; --laranja:#ff9a3c; --fundo:#0b0710; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--fundo); overflow:hidden; color:#fff;
+    font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif; user-select:none; -webkit-user-select:none;
+    touch-action:none; -webkit-tap-highlight-color:transparent; }
+  #jogo { position:absolute; }
+  #tela { width:100%; height:100%; display:block; image-rendering:pixelated; image-rendering:crisp-edges; }
+  .oculto { display:none !important; }
+
+  /* HUD */
+  #hud { position:absolute; inset:0; pointer-events:none; font-weight:bold; }
+  .painel { position:absolute; display:flex; align-items:center; gap:.4em; padding:.25em .6em;
+    background:rgba(20,10,30,.72); border:2px solid rgba(255,70,150,.6); border-radius:12px;
+    font-size:clamp(13px,2.6vmin,26px); text-shadow:0 2px 0 #000; }
+  #pVida { left:2%; bottom:3%; }
+  #pMun { left:2%; bottom:calc(3% + 2.6em); }
+  #pTopo { left:50%; top:2.5%; transform:translateX(-50%); white-space:nowrap; }
+  #pTopo b { color:var(--laranja); }
+  .barra { width:6em; height:.6em; background:#300; border-radius:6px; overflow:hidden; border:1px solid #000; }
+  .barra i { display:block; height:100%; width:100%; background:linear-gradient(#ffe066,#e6a800); transition:width .15s; }
+  #pChefe { left:50%; top:calc(2.5% + 2.4em); transform:translateX(-50%); flex-direction:column; gap:.2em; font-size:clamp(11px,2.1vmin,20px); color:#ff8aa0; }
+  #pChefe .barra { width:14em; }
+  #pChefe .barra i { background:linear-gradient(#ff4a6a,#a0002a); }
+  .ico { width:1.3em; height:1.3em; }
+  #mira { position:absolute; left:50%; top:50%; width:22px; height:22px; transform:translate(-50%,-50%); }
+  #msg { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center;
+    font-size:clamp(14px,3.4vmin,34px); text-shadow:0 3px 0 #000,0 0 12px rgba(0,0,0,.8); white-space:pre-line; width:90%; }
+  #banner { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); text-align:center;
+    font-size:clamp(28px,8vmin,80px); letter-spacing:.06em; color:var(--laranja);
+    text-shadow:0 5px 0 #4a1a00,0 0 25px rgba(255,120,40,.6); white-space:nowrap; }
+  #banner small { display:block; font-size:.4em; color:#fff; letter-spacing:.02em; }
+
+  /* Telas */
+  .overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; background:radial-gradient(ellipse at center,rgba(60,20,70,.85),rgba(8,4,12,.96)); padding:16px; z-index:5; }
+  .titulo { font-size:clamp(36px,10vmin,96px); margin:0; color:var(--laranja); letter-spacing:.04em; line-height:1;
+    text-shadow:0 6px 0 #5a1f00,0 0 30px rgba(255,120,40,.5); }
+  .sub { color:#ffc4dd; margin:.4em 0 1.2em; font-size:clamp(14px,2.6vmin,22px); }
+  .botao { font:inherit; font-weight:bold; font-size:clamp(18px,3.5vmin,30px); padding:.5em 1.6em; border-radius:14px;
+    border:3px solid #fff; background:var(--rosa); color:#fff; cursor:pointer; box-shadow:0 6px 0 #8a1048; }
+  .botao:active { transform:translateY(3px); box-shadow:0 3px 0 #8a1048; }
+  .ajuda { margin-top:1.4em; color:#d8c8e8; font-size:clamp(12px,2.1vmin,17px); line-height:1.6; max-width:640px; }
+  .ajuda kbd { background:#2a1838; border:1px solid #6a4a80; border-radius:5px; padding:0 .35em; }
+  .recorde { margin-top:1em; color:var(--verde); font-size:clamp(13px,2.2vmin,18px); }
+  #gatoMenu { width:min(220px,30vmin); height:auto; margin-bottom:.5em; }
+
+  /* Controles de toque */
+  #toque { position:fixed; inset:0; z-index:3; pointer-events:none; }
+  #joy { position:absolute; left:4%; bottom:8%; width:min(34vmin,170px); height:min(34vmin,170px); border-radius:50%;
+    background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.25); pointer-events:auto; }
+  #joyKnob { position:absolute; left:50%; top:50%; width:42%; height:42%; margin:-21% 0 0 -21%; border-radius:50%;
+    background:rgba(255,154,60,.55); border:2px solid rgba(255,255,255,.5); }
+  #btnMiau { position:absolute; right:5%; bottom:10%; width:min(28vmin,140px); height:min(28vmin,140px); border-radius:50%;
+    font:inherit; font-weight:bold; font-size:min(6vmin,28px); color:#fff; background:rgba(255,70,150,.6);
+    border:3px solid rgba(255,255,255,.7); pointer-events:auto; }
+  #btnMiau.on { background:rgba(255,70,150,.95); transform:scale(.95); }
+  #btnPausa { position:absolute; right:3%; top:3%; pointer-events:auto; font:inherit; font-weight:bold; color:#fff;
+    background:rgba(20,10,30,.6); border:2px solid rgba(255,255,255,.4); border-radius:10px; padding:.3em .7em; }
+  #girar { position:fixed; inset:0; z-index:9; background:var(--fundo); display:none; align-items:center; justify-content:center;
+    text-align:center; padding:24px; font-size:20px; }
+  @media (orientation:portrait) and (pointer:coarse) { #girar.ativo { display:flex; } }
+</style>
+</head>
+<body>
+<div id="jogo">
+  <canvas id="tela" width="480" height="270"></canvas>
+  <div id="hud" class="oculto">
+    <svg id="mira" viewBox="0 0 22 22"><circle cx="11" cy="11" r="6" fill="none" stroke="#ff9a3c" stroke-width="2"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="7" cy="5" r="1.6" fill="#ff9a3c"/><circle cx="15" cy="5" r="1.6" fill="#ff9a3c"/></svg>
+    <div class="painel" id="pTopo">Nível <b id="hNivel">1</b> &nbsp;·&nbsp; Inimigos <b id="hInim">0</b> &nbsp;·&nbsp; <b id="hPontos">0</b> pts</div>
+    <div class="painel oculto" id="pChefe"><span id="hChefeNome">ASPIRADOR SUPREMO</span><div class="barra"><i id="hChefeBarra"></i></div></div>
+    <div class="painel" id="pMun">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M2 12c4-6 11-7 16-2l4-3v10l-4-3c-5 5-12 4-16-2z" fill="#4fb4ff" stroke="#123" stroke-width="1.2"/><circle cx="7" cy="11" r="1.4" fill="#012"/></svg>
+      <span id="hMun">60</span>
+    </div>
+    <div class="painel" id="pVida">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3" fill="#ffd23c" stroke="#5a3a00" stroke-width="1.2"/><path d="M4 6h16" stroke="#c98a00" stroke-width="2" stroke-dasharray="2 1.5"/><path d="M12 18s-4-2.6-4-5a2 2 0 0 1 4-1 2 2 0 0 1 4 1c0 2.4-4 5-4 5z" fill="#e8304a"/></svg>
+      <span id="hVida">100</span>
+      <div class="barra"><i id="hBarra"></i></div>
+    </div>
+    <div id="msg"></div>
+    <div id="banner"></div>
+  </div>
+</div>
+
+<div id="telaMenu" class="overlay">
+  <svg id="gatoMenu" viewBox="0 0 120 100">
+    <path d="M22 40 30 8 50 30Z M98 40 90 8 70 30Z" fill="#f08a2c" stroke="#5a2a00" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="60" cy="55" rx="44" ry="36" fill="#f08a2c" stroke="#5a2a00" stroke-width="3"/>
+    <path d="M48 24q-2 8 2 14M60 22v14M72 24q2 8-2 14" stroke="#b8561a" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="44" cy="52" rx="8" ry="10" fill="#6dff6d"/><ellipse cx="76" cy="52" rx="8" ry="10" fill="#6dff6d"/>
+    <ellipse cx="44" cy="53" rx="2.5" ry="8" fill="#000"/><ellipse cx="76" cy="53" rx="2.5" ry="8" fill="#000"/>
+    <path d="M55 64h10l-5 5z" fill="#ff7aa8"/><ellipse cx="60" cy="78" rx="9" ry="7" fill="#5a0f1e"/>
+    <path d="M30 66 6 62M30 72 8 76M90 66l24-4M90 72l22 4" stroke="#fff" stroke-width="2"/>
+  </svg>
+  <h1 class="titulo">CATDOWN</h1>
+  <div class="sub">Limpe a arena, quebre as caixas da saída e entre no portal.</div>
+  <button class="botao" id="btnJogar">JOGAR</button>
+  <div class="ajuda" id="ajudaPC">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar &nbsp;·&nbsp; <b>mouse</b> mirar &nbsp;·&nbsp; <b>segure o botão esquerdo</b> (ou <kbd>Espaço</kbd>) para atirar<br>
+    <kbd>←</kbd><kbd>→</kbd> girar &nbsp;·&nbsp; <kbd>M</kbd> mini-mapa &nbsp;·&nbsp; <kbd>Esc</kbd> pausa
+  </div>
+  <div class="ajuda oculto" id="ajudaToque">Joystick à esquerda para andar, arraste o lado direito da tela para mirar e segure <b>MIAU!</b> para atirar.</div>
+  <div class="ajuda">🐟 peixe = munição &nbsp;·&nbsp; sachê = vida (não volta sozinha)</div>
+  <div class="recorde" id="recordeMenu"></div>
+</div>
+
+<div id="telaPausa" class="overlay oculto">
+  <h1 class="titulo">PAUSA</h1>
+  <div class="sub">O gato está lambendo a pata.</div>
+  <button class="botao" id="btnContinuar">CONTINUAR</button>
+</div>
+
+<div id="telaFim" class="overlay oculto">
+  <h1 class="titulo">FIM DE JOGO</h1>
+  <div class="sub" id="fimTexto"></div>
+  <button class="botao" id="btnDeNovo">JOGAR DE NOVO</button>
+  <div class="recorde" id="recordeFim"></div>
+</div>
+
+<div id="toque" class="oculto">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <button id="btnMiau">MIAU!</button>
+  <button id="btnPausa">II</button>
+</div>
+<div id="girar">Gire o celular para jogar deitado 🐱</div>
+
+<script>
+/*
+  CATDOWN - Configuração
+
+  Mude os números aqui para deixar o jogo mais fácil ou mais difícil.
+  Depois é só salvar e recarregar a página (F5).
+
+  Unidade de distância: 1 = um bloco do mapa (a altura de uma parede).
+*/
+window.GATO_CONFIG = {
+
+  // Tela e controles --------------------------------------------------------
+  Tela: {
+    Largura: 480,            // resolução interna (pixels grandes, estilo anos 90)
+    Altura: 270,
+    CampoDeVisao: 0.78,      // maior = enxerga mais para os lados
+    Neblina: 17,             // distância em que tudo some no escuro
+    SensibilidadeMouse: 0.0024,
+    SensibilidadeToque: 0.007,
+    MiniMapa: true,          // tecla M liga/desliga
+  },
+
+  // O gato-arma -------------------------------------------------------------
+  Arma: {
+    Dano: 25,                // dano de cada bola de pelo
+    Cadencia: 0.16,          // segundos entre tiros (menor = mais rápido)
+    VelocidadeTiro: 18,      // velocidade da bola de pelo
+    Alcance: 30,             // distância máxima do tiro
+    Espalhamento: 0.025,     // imprecisão do tiro
+    MunicaoInicial: 60,      // peixes ao começar
+    MunicaoMax: 250,
+    MunicaoMinimaNoNivel: 30,// ao entrar num nível, você tem pelo menos isso
+    // Sem peixe o gato ainda cospe, só que fraco e devagar (para nunca travar)
+    CadenciaSemMunicao: 0.6,
+    DanoSemMunicao: 10,
+  },
+
+  // O jogador ---------------------------------------------------------------
+  Jogador: {
+    VidaMax: 100,
+    Velocidade: 4.3,         // jogos de tiro anos 90 são rápidos!
+    VelocidadeGiro: 2.6,     // giro pelas setas do teclado
+    Raio: 0.25,
+  },
+
+  // Itens -------------------------------------------------------------------
+  Itens: {
+    PeixeMunicao: 25,        // munição de cada peixe
+    SacheVida: 30,           // vida de cada sachê
+    ChanceDropMunicao: 0.35, // chance de um inimigo soltar peixe
+    ChanceDropVida: 0.12,    // chance de um inimigo soltar sachê
+    ChanceDropCaixa: 0.5,    // chance de uma caixa solta dar peixe
+  },
+
+  // Como os níveis crescem ----------------------------------------------------
+  Nivel: {
+    InimigosBase: 5,
+    InimigosPorNivel: 2,
+    InimigosMax: 35,
+    TamanhoBase: 20,         // tamanho da arena no nível 1 (em blocos)
+    TamanhoPorNivel: 2,
+    TamanhoMax: 40,
+    PilaresBase: 6,
+    PilaresPorNivel: 1,
+    CaixasCobertura: 6,      // caixas soltas pelo mapa (podem dar peixe)
+    VidaCaixaBase: 30,       // vida das caixas da barreira da saída
+    VidaCaixaPorNivel: 8,
+    ChefeACada: 5,           // um chefe a cada X níveis
+    ItensMunicao: 4,
+    ItensVida: 3,            // diminui 1 a cada 3 níveis (mínimo 1)
+    BonusNivel: 500,         // pontos x nível ao passar
+  },
+
+  // Quanto cada nível deixa os inimigos mais fortes ---------------------------
+  Dificuldade: {
+    VidaPorNivel: 0.15,       // +15% de vida por nível
+    VelocidadePorNivel: 0.05, // +5% de velocidade por nível
+    DanoPorNivel: 0.10,       // +10% de dano por nível
+    VelocidadeMaxMult: 1.8,
+  },
+
+  // Inimigos ----------------------------------------------------------------
+  // NivelMinimo: a partir de qual nível aparece. Peso: chance relativa.
+  // Largura/Altura: tamanho do desenho. Raio: tamanho para colisão.
+  Inimigos: {
+    Rato: {
+      Nome: "Rato Mutante",
+      Vida: 40, Velocidade: 2.5, Dano: 8, AlcanceAtaque: 0.45, Recarga: 0.8,
+      Pontos: 100, NivelMinimo: 1, Peso: 10,
+      Raio: 0.25, Largura: 0.6, Altura: 0.5,
+    },
+    Aspirador: {
+      Nome: "Aspirador Raivoso",
+      Vida: 140, Velocidade: 1.4, Dano: 20, AlcanceAtaque: 0.5, Recarga: 1.2,
+      Pontos: 250, NivelMinimo: 2, Peso: 5,
+      Raio: 0.35, Largura: 0.85, Altura: 0.6,
+    },
+    Pepino: {
+      Nome: "Pepino Atirador",
+      Vida: 60, Velocidade: 1.3, Dano: 10, AlcanceAtaque: 0.4, Recarga: 1.0,
+      Atirador: true, AlcanceTiro: 15, DistanciaIdeal: 6,
+      RecargaTiro: 2.0, VelocidadeProjetil: 7,
+      Pontos: 200, NivelMinimo: 3, Peso: 6,
+      Raio: 0.25, Largura: 0.5, Altura: 0.95,
+    },
+    Chefe: {
+      Nome: "ASPIRADOR SUPREMO",
+      Vida: 1500, Velocidade: 1.15, Dano: 35, AlcanceAtaque: 0.6, Recarga: 1.5,
+      Atirador: true, AlcanceTiro: 22, DistanciaIdeal: 4.5,
+      RecargaTiro: 1.1, VelocidadeProjetil: 8.5, Rajada: 5,
+      Pontos: 5000, NivelMinimo: 999, Peso: 0, // só aparece como chefe
+      Raio: 0.6, Largura: 1.5, Altura: 1.35,
+    },
+  },
+
+  // Sons (feitos pelo próprio navegador, sem arquivos) ------------------------
+  Som: {
+    Volume: 0.5,             // 0 = mudo
+    ChanceMiado: 0.12,       // chance de miar a cada tiro
+  },
+
+  // Cores [vermelho, verde, azul] ---------------------------------------------
+  Cores: {
+    Chao: [46, 38, 52],
+    Teto: [26, 22, 34],
+    Parede: [70, 52, 78],
+    Pilar: [58, 66, 98],
+    Neon: [255, 70, 150],
+    Caixa: [150, 100, 60],
+    SaidaFechada: [200, 30, 30],
+    SaidaAberta: [40, 255, 120],
+    Neblina: [12, 8, 18],
+  },
+};
+
+</script>
+<script>
+/*
+  CATDOWN
+  Motor "raycaster" em canvas puro (estilo jogos de tiro dos anos 90).
+  Não precisa de internet nem de instalar nada: abra o index.html.
+  Os números do jogo ficam em config.js.
+*/
+(() => {
+'use strict';
+
+const C = window.GATO_CONFIG;
+const W = C.Tela.Largura, H = C.Tela.Altura;
+const PL = C.Tela.CampoDeVisao;          // tamanho do "plano" da câmera
+const PS = W / (2 * PL);                 // pixels por unidade a 1 de distância
+const TS = 64;                           // tamanho das texturas
+
+// ---------------------------------------------------------------------------
+// Canvas
+// ---------------------------------------------------------------------------
+const canvas = document.getElementById('tela');
+canvas.width = W; canvas.height = H;
+const g = canvas.getContext('2d');
+const img = g.createImageData(W, H);
+const buf = new Uint32Array(img.data.buffer);
+const zbuf = new Float32Array(W);
+const $ = id => document.getElementById(id);
+
+function rgb(r, g, b) {
+  r = r < 0 ? 0 : r > 255 ? 255 : r | 0;
+  g = g < 0 ? 0 : g > 255 ? 255 : g | 0;
+  b = b < 0 ? 0 : b > 255 ? 255 : b | 0;
+  return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+}
+const FOG = C.Cores.Neblina;
+function shade(c, f) {
+  if (f >= 1) return c;
+  const i = 1 - f;
+  const r = (c & 255) * f + FOG[0] * i;
+  const gg = ((c >> 8) & 255) * f + FOG[1] * i;
+  const b = ((c >> 16) & 255) * f + FOG[2] * i;
+  return 0xff000000 | ((b | 0) << 16) | ((gg | 0) << 8) | (r | 0);
+}
+function whiten(c) {
+  const r = ((c & 255) + 255) >> 1, gg = (((c >> 8) & 255) + 255) >> 1, b = (((c >> 16) & 255) + 255) >> 1;
+  return 0xff000000 | (b << 16) | (gg << 8) | r;
+}
+const fogF = d => { const f = 1 - d / C.Tela.Neblina; return f < 0.08 ? 0.08 : f > 1 ? 1 : f; };
+
+// Aleatório com semente (para as texturas saírem sempre iguais)
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = Math.random;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+// ---------------------------------------------------------------------------
+// Texturas (geradas por código: nada copiado de lugar nenhum)
+// ---------------------------------------------------------------------------
+function makeTex(fn, seed) {
+  const R = rng(seed || 1), t = new Uint32Array(TS * TS);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x, y, R); t[y * TS + x] = rgb(c[0], c[1], c[2]); }
+  return t;
+}
+const COR = C.Cores;
+const mul = (c, k, n = 0) => [c[0] * k + n, c[1] * k + n, c[2] * k + n];
+
+function brick(x, y, R) {
+  const row = y >> 4, off = (row & 1) * 16, bx = (x + off) & 31;
+  const n = (R() - 0.5) * 16;
+  if ((y & 15) < 2 || bx < 2) return mul(COR.Parede, 0.45, n * 0.3);
+  const v = 0.92 + (((row * 7 + ((x + off) >> 5) * 13) % 5) * 0.04);
+  const edge = ((y & 15) === 2 || bx === 2) ? 1.15 : 1;
+  return mul(COR.Parede, v * edge, n);
+}
+const TEX = {};
+TEX.parede = makeTex(brick, 3);
+TEX.paredeNeon = makeTex((x, y, R) => {
+  if (y >= 29 && y <= 34) { const k = (y === 29 || y === 34) ? 0.55 : 1; return mul(COR.Neon, k, (R() - 0.5) * 10); }
+  if (y === 28 || y === 35) return mul(COR.Neon, 0.3, 10);
+  return brick(x, y, R);
+}, 4);
+TEX.pilar = makeTex((x, y, R) => {
+  const n = (R() - 0.5) * 10;
+  if (x < 3 || x > 60 || y < 3 || y > 60) return mul(COR.Pilar, 0.55, n);
+  if ((x === 3 || y === 3)) return mul(COR.Pilar, 1.35, n);
+  const rv = [[8, 8], [55, 8], [8, 55], [55, 55]].some(([a, b]) => (x - a) ** 2 + (y - b) ** 2 < 6);
+  if (rv) return [170, 170, 190];
+  if (x >= 30 && x <= 33) return mul([90, 230, 255], (x === 30 || x === 33) ? 0.6 : 1, n);
+  return mul(COR.Pilar, 1 - (y % 21 === 0 ? 0.25 : 0), n);
+}, 5);
+function crateTex(dano, seed) {
+  const R2 = rng(seed + 99);
+  const cracks = [];
+  for (let i = 0; i < dano * 5; i++) cracks.push([R2() * 64, R2() * 64, R2() * Math.PI, 6 + R2() * 14]);
+  return makeTex((x, y, R) => {
+    const n = (R() - 0.5) * 14;
+    let c = COR.Caixa, k = 1;
+    const frame = x < 6 || x > 57 || y < 6 || y > 57;
+    const brace = Math.abs(x - y) < 4 || Math.abs(x + y - 63) < 4;
+    if (frame || brace) k = 1.2; else k = ((y >> 3) & 1) ? 0.92 : 0.82;
+    if (!frame && !brace && (y & 7) === 0) k = 0.55;
+    if (x === 6 || x === 57 || y === 6 || y === 57) k = 0.5;
+    if ((x === 2 || x === 61) && (y === 2 || y === 61)) return [60, 60, 70];
+    for (const [cx, cy, a, len] of cracks) {
+      const dx = x - cx, dy = y - cy, along = dx * Math.cos(a) + dy * Math.sin(a), perp = -dx * Math.sin(a) + dy * Math.cos(a);
+      if (Math.abs(along) < len && Math.abs(perp + Math.sin(along * 0.6) * 1.5) < 0.9) k = 0.3;
+    }
+    k *= 1 - dano * 0.12;
+    return mul(c, k, n);
+  }, seed);
+}
+TEX.caixa = [crateTex(0, 7), crateTex(1, 8), crateTex(2, 9)];
+function portalTex(cor, seed) {
+  return makeTex((x, y, R) => {
+    const n = (R() - 0.5) * 12;
+    const dx = x - 31.5, dy = y - 31.5, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    if (d < 21) { const s = 0.5 + 0.5 * Math.sin(a * 3 + d * 0.45); return mul(cor, 0.35 + s * 0.65, n * 0.5); }
+    if (d < 26) return mul(cor, 1.1 - Math.abs(d - 23.5) * 0.12, 20);
+    return brick(x, y, R).map(v => v * 0.7);
+  }, seed);
+}
+TEX.portalFechado = portalTex(COR.SaidaFechada, 11);
+TEX.portalAberto = portalTex(COR.SaidaAberta, 12);
+const PDIST = new Float32Array(TS * TS), PANG = new Float32Array(TS * TS);
+for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { PDIST[y * TS + x] = Math.hypot(x - 31.5, y - 31.5); PANG[y * TS + x] = Math.atan2(y - 31.5, x - 31.5); }
+TEX.chao = makeTex((x, y, R) => {
+  const n = (R() - 0.5) * 12;
+  if ((x & 31) < 1 || (y & 31) < 1) return mul(COR.Chao, 0.55, n * 0.3);
+  const k = (((x >> 5) + (y >> 5)) & 1) ? 1.05 : 0.9;
+  return mul(COR.Chao, k, n);
+}, 13);
+TEX.teto = makeTex((x, y, R) => {
+  const n = (R() - 0.5) * 8;
+  const dx = Math.abs(x - 31.5), dy = Math.abs(y - 31.5);
+  if (dx < 5 && dy < 5) return dx < 3.5 && dy < 3.5 ? mul(COR.Neon, 0.9, 20) : mul(COR.Neon, 0.35, 0);
+  if (x < 2 || y < 2) return mul(COR.Teto, 0.5, n);
+  return mul(COR.Teto, 1, n);
+}, 14);
+
+// ---------------------------------------------------------------------------
+// Sprites (desenhados com a API de canvas e convertidos em pixels)
+// ---------------------------------------------------------------------------
+function makeSprite(draw, S = 64) {
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'); draw(x, S);
+  const d = x.getImageData(0, 0, S, S).data, out = new Uint32Array(S * S);
+  for (let i = 0; i < S * S; i++) if (d[i * 4 + 3] >= 110) out[i] = (0xff000000 | (d[i * 4 + 2] << 16) | (d[i * 4 + 1] << 8) | d[i * 4]) >>> 0;
+  return { S, data: out };
+}
+function ell(x, cx, cy, rx, ry, fill, rot = 0, stroke, lw = 2) {
+  x.beginPath(); x.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+  if (fill) { x.fillStyle = fill; x.fill(); }
+  if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); }
+}
+function poly(x, pts, fill, stroke, lw = 2) {
+  x.beginPath(); x.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) x.lineTo(pts[i], pts[i + 1]);
+  x.closePath();
+  if (fill) { x.fillStyle = fill; x.fill(); }
+  if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); }
+}
+function line(x, pts, color, lw) {
+  x.beginPath(); x.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) x.lineTo(pts[i], pts[i + 1]);
+  x.strokeStyle = color; x.lineWidth = lw; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke();
+}
+
+const SPR = {};
+SPR.rato = makeSprite(x => {
+  line(x, [50, 56, 58, 50, 60, 40, 56, 34], '#e896aa', 3);            // rabo
+  ell(x, 32, 47, 20, 14, '#78737d', 0, '#2a262e');                    // corpo
+  ell(x, 22, 52, 4, 3, '#8fe04a'); ell(x, 40, 44, 3, 2.5, '#8fe04a'); // manchas mutantes
+  ell(x, 20, 24, 7, 7, '#87828c', 0, '#2a262e'); ell(x, 44, 24, 7, 7, '#87828c', 0, '#2a262e');
+  ell(x, 20, 24, 4, 4, '#e896aa'); ell(x, 44, 24, 4, 4, '#e896aa');   // orelhas
+  ell(x, 32, 34, 13, 12, '#87828c', 0, '#2a262e');                    // cabeça
+  ell(x, 27, 32, 3.2, 3.2, '#ff2a2a'); ell(x, 37, 32, 3.2, 3.2, '#ff2a2a');
+  ell(x, 27, 31, 1, 1, '#ffd0d0'); ell(x, 37, 31, 1, 1, '#ffd0d0');
+  ell(x, 32, 40, 3, 2.2, '#e896aa');
+  x.fillStyle = '#fff'; x.fillRect(29.5, 42, 2, 4); x.fillRect(32.5, 42, 2, 4);
+  line(x, [24, 40, 12, 38], '#ddd', 1); line(x, [24, 42, 12, 44], '#ddd', 1);
+  line(x, [40, 40, 52, 38], '#ddd', 1); line(x, [40, 42, 52, 44], '#ddd', 1);
+  ell(x, 22, 60, 5, 3, '#e896aa'); ell(x, 42, 60, 5, 3, '#e896aa');   // patas
+});
+SPR.aspirador = makeSprite(x => {
+  ell(x, 32, 50, 29, 12, '#202028', 0, '#08080c');                      // base redonda
+  ell(x, 32, 44, 27, 11, '#2c2c36', 0, '#08080c');                      // topo
+  ell(x, 32, 44, 19, 7, null, 0, '#ff3c3c', 3);                         // anel neon
+  x.fillStyle = '#111'; x.fillRect(6, 52, 52, 6);                        // para-choque
+  ell(x, 23, 40, 5, 4, '#fff'); ell(x, 41, 40, 5, 4, '#fff');            // olhos bravos
+  ell(x, 24, 41, 2.2, 2.2, '#000'); ell(x, 40, 41, 2.2, 2.2, '#000');
+  line(x, [16, 33, 28, 37], '#ff3c3c', 3); line(x, [48, 33, 36, 37], '#ff3c3c', 3);
+  for (let i = 0; i < 5; i++) { x.fillStyle = '#666'; x.fillRect(19 + i * 6, 49, 3, 3); }
+  line(x, [32, 34, 32, 22, 26, 12, 18, 10], '#3a3a48', 5);               // mangueira
+  ell(x, 17, 10, 4, 3, '#ff3c3c');
+});
+SPR.pepino = makeSprite(x => {
+  ell(x, 32, 34, 13, 29, '#3c9632', 0, '#163a10');
+  ell(x, 28, 30, 4, 20, '#55b347');
+  const R = rng(5);
+  for (let i = 0; i < 16; i++) ell(x, 22 + R() * 20, 10 + R() * 48, 1.3, 1.3, '#215a1a');
+  poly(x, [32, 6, 38, 0, 40, 6], '#6fd04a');
+  ell(x, 26, 24, 4.5, 4.5, '#fff8a0'); ell(x, 38, 24, 4.5, 4.5, '#fff8a0');
+  ell(x, 26, 25, 2, 2, '#000'); ell(x, 38, 25, 2, 2, '#000');
+  line(x, [21, 18, 30, 21], '#163a10', 2.5); line(x, [43, 18, 34, 21], '#163a10', 2.5);
+  ell(x, 32, 34, 4.5, 3.5, '#14320e');
+  line(x, [20, 38, 12, 44], '#3c9632', 3); line(x, [44, 38, 52, 44], '#3c9632', 3);
+});
+SPR.chefe = makeSprite(x => {
+  ell(x, 48, 76, 46, 18, '#3c0a14', 0, '#100004', 3);
+  ell(x, 48, 64, 42, 17, '#5a1020', 0, '#100004', 3);
+  ell(x, 48, 64, 31, 11, null, 0, '#ff0a40', 4);
+  x.fillStyle = '#222'; x.fillRect(36, 26, 24, 32); x.strokeStyle = '#000'; x.lineWidth = 2; x.strokeRect(36, 26, 24, 32);
+  x.fillStyle = '#ff0a40'; x.fillRect(44, 12, 8, 16);                     // canhão
+  ell(x, 48, 12, 6, 4, '#ff6a8a');
+  poly(x, [34, 26, 38, 14, 43, 22, 48, 10, 53, 22, 58, 14, 62, 26], '#ffcc33', '#7a5000');  // coroa
+  ell(x, 40, 40, 5, 4, '#ff3030'); ell(x, 56, 40, 5, 4, '#ff3030');
+  ell(x, 40, 40, 2, 2, '#fff'); ell(x, 56, 40, 2, 2, '#fff');
+  line(x, [33, 33, 45, 37], '#000', 3); line(x, [63, 33, 51, 37], '#000', 3);
+  x.fillStyle = '#100'; x.fillRect(40, 48, 16, 6);
+  x.fillStyle = '#fff'; for (let i = 0; i < 4; i++) x.fillRect(41 + i * 4, 48, 2, 3);
+  line(x, [10, 62, 4, 44, 12, 30], '#3a3a48', 7); line(x, [86, 62, 92, 44, 84, 30], '#3a3a48', 7);
+  ell(x, 12, 28, 6, 4, '#ff0a40'); ell(x, 84, 28, 6, 4, '#ff0a40');
+  x.fillStyle = '#111'; x.fillRect(6, 84, 84, 8);
+}, 96);
+SPR.peixe = makeSprite(x => {
+  poly(x, [8, 32, 20, 22, 40, 22, 48, 32, 40, 42, 20, 42], '#4fb4ff', '#0b2a4a');
+  poly(x, [46, 32, 60, 20, 58, 32, 60, 44], '#2a86d6', '#0b2a4a');
+  ell(x, 18, 30, 3, 3, '#fff'); ell(x, 18, 30, 1.5, 1.5, '#000');
+  line(x, [26, 26, 30, 32, 26, 38], '#2a86d6', 2);
+});
+SPR.sache = makeSprite(x => {
+  x.fillStyle = '#ffd23c'; x.strokeStyle = '#5a3a00'; x.lineWidth = 2;
+  x.beginPath(); x.roundRect ? x.roundRect(16, 10, 32, 46, 5) : x.rect(16, 10, 32, 46); x.fill(); x.stroke();
+  for (let i = 0; i < 8; i++) { x.fillStyle = '#c98a00'; x.fillRect(17 + i * 4, 14, 2, 3); }
+  poly(x, [24, 30, 27, 22, 30, 28], '#e88a2c'); poly(x, [34, 28, 37, 22, 40, 30], '#e88a2c');
+  ell(x, 32, 34, 9, 7, '#e88a2c'); ell(x, 29, 33, 1.3, 1.3, '#000'); ell(x, 35, 33, 1.3, 1.3, '#000');
+  x.fillStyle = '#e8304a'; x.fillRect(22, 45, 20, 5);
+});
+SPR.bola = makeSprite(x => {
+  const R = rng(9);
+  for (let i = 0; i < 40; i++) { const a = R() * 6.28, r = 10 + R() * 14; line(x, [32, 32, 32 + Math.cos(a) * r, 32 + Math.sin(a) * r], i % 3 ? '#d98a3a' : '#f3c98d', 3); }
+  ell(x, 32, 32, 14, 14, '#c9772f'); ell(x, 28, 28, 6, 5, '#f0b070');
+});
+SPR.semente = makeSprite(x => { ell(x, 32, 32, 10, 14, '#f2eec0', 0.4, '#6b6a3a', 3); ell(x, 29, 28, 3, 5, '#fffff0', 0.4); });
+SPR.poeira = makeSprite(x => { const R = rng(4); for (let i = 0; i < 9; i++) ell(x, 20 + R() * 24, 20 + R() * 24, 9, 9, i % 2 ? '#5a5560' : '#7a7080'); ell(x, 32, 32, 6, 6, '#ff2050'); });
+SPR.fumaca = makeSprite(x => { const R = rng(6); for (let i = 0; i < 10; i++) ell(x, 14 + R() * 36, 14 + R() * 36, 8 + R() * 6, 8 + R() * 6, i % 2 ? '#e8e0f0' : '#bbb0c8'); });
+SPR.lascas = makeSprite(x => { const R = rng(8); for (let i = 0; i < 14; i++) { x.fillStyle = i % 2 ? '#9a6436' : '#6a4020'; x.fillRect(R() * 54, R() * 54, 6 + R() * 6, 4 + R() * 3); } });
+SPR.anelFechado = makeSprite(x => { ell(x, 32, 34, 18, 28, null, 0, 'rgb(255,60,60)', 5); });
+SPR.anelAberto = makeSprite(x => { ell(x, 32, 34, 18, 28, null, 0, 'rgb(80,255,140)', 5); ell(x, 32, 34, 10, 20, null, 0, 'rgb(200,255,220)', 2); });
+
+// ---------------------------------------------------------------------------
+// Som (sintetizado com Web Audio)
+// ---------------------------------------------------------------------------
+let AC = null, master = null, noiseBuf = null;
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = C.Som.Volume; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { AC = null; }
+}
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), gn = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, vol, freq, q = 1, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, s = AC.createBufferSource(), f = AC.createBiquadFilter(), gn = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f); f.connect(gn); gn.connect(master); s.start(t); s.stop(t + dur + 0.05);
+}
+const sfx = {
+  tiro() { noise(0.07, 0.3, 900, 0.8); tone('triangle', 420, 140, 0.09, 0.18); },
+  fraco() { noise(0.12, 0.15, 500, 1); },
+  miau() {
+    if (!AC) return;
+    const t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), gn = AC.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(820, t + 0.15); o.frequency.linearRampToValueAtTime(480, t + 0.5);
+    f.type = 'bandpass'; f.Q.value = 5;
+    f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1700, t + 0.15); f.frequency.linearRampToValueAtTime(700, t + 0.5);
+    gn.gain.setValueAtTime(0.001, t); gn.gain.linearRampToValueAtTime(0.5, t + 0.05); gn.gain.linearRampToValueAtTime(0.35, t + 0.3); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    o.connect(f); f.connect(gn); gn.connect(master); o.start(t); o.stop(t + 0.6);
+  },
+  acerto() { tone('square', 300, 200, 0.05, 0.08); },
+  caixa() { noise(0.08, 0.25, 300, 2); },
+  quebra() { noise(0.25, 0.4, 250, 0.7); tone('square', 120, 50, 0.2, 0.12); },
+  morre() { noise(0.3, 0.35, 400, 0.6); tone('sawtooth', 300, 60, 0.3, 0.15); },
+  item() { tone('square', 660, 660, 0.07, 0.1); tone('square', 990, 990, 0.1, 0.1, 0.07); },
+  dano() { tone('sine', 160, 60, 0.25, 0.4); noise(0.15, 0.2, 200, 1); },
+  inimigoTiro() { tone('triangle', 700, 300, 0.12, 0.08); },
+  portal() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.18, 0.15, i * 0.1)); },
+  nivel() { [392, 523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.12, 0.08, i * 0.08)); },
+  fim() { [392, 330, 262, 196].forEach((f, i) => tone('sawtooth', f, f * 0.98, 0.3, 0.12, i * 0.22)); },
+};
+
+// ---------------------------------------------------------------------------
+// Estado do jogo
+// ---------------------------------------------------------------------------
+// Tipos de célula
+const VAZIO = 0, PAREDE = 1, PAREDE_NEON = 2, PILAR = 3, BARREIRA = 4, CAIXA = 5, PORTAL = 6;
+let MW = 0, MH = 0, map = null, crateHP = null, crateMax = 0, flow = null, flowT = 0;
+let portalX = 0, portalY = 1, exitOpen = false;
+let enemies = [], projectiles = [], pickups = [], particles = [];
+let nivel = 1, pontos = 0, recorde = 0, estado = 'menu', tempo = 0, minimapa = C.Tela.MiniMapa;
+let chefe = null;
+const P = { x: 0, y: 0, a: 0, vida: 100, mun: 60, fireCd: 0, recoil: 0, mouth: 0, hurt: 0, bobT: 0, moving: false, pickFlash: 0 };
+
+try { recorde = +localStorage.getItem('catdownRecorde') || 0; } catch (e) { recorde = 0; }
+function salvaRecorde() { if (pontos > recorde) { recorde = pontos; try { localStorage.setItem('catdownRecorde', String(recorde)); } catch (e) {} } }
+
+const cell = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? PAREDE : map[y * MW + x];
+const solid = (x, y) => cell(Math.floor(x), Math.floor(y)) > 0;
+function freeAt(x, y, r) { return !solid(x - r, y - r) && !solid(x + r, y - r) && !solid(x - r, y + r) && !solid(x + r, y + r); }
+function moveObj(o, dx, dy, r) {
+  let moved = 0;
+  if (freeAt(o.x + dx, o.y, r)) { o.x += dx; moved += Math.abs(dx); }
+  if (freeAt(o.x, o.y + dy, r)) { o.y += dy; moved += Math.abs(dy); }
+  return moved;
+}
+function hasLOS(x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy), n = Math.ceil(d / 0.15);
+  for (let i = 1; i < n; i++) if (solid(x0 + dx * i / n, y0 + dy * i / n)) return false;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Montagem do nível
+// ---------------------------------------------------------------------------
+function escala(def, L) {
+  const D = C.Dificuldade, k = L - 1;
+  return {
+    vida: def.Vida * (1 + D.VidaPorNivel * k),
+    vel: def.Velocidade * Math.min(D.VelocidadeMaxMult, 1 + D.VelocidadePorNivel * k),
+    dano: def.Dano * (1 + D.DanoPorNivel * k),
+  };
+}
+function escolheTipo(L) {
+  const lista = Object.entries(C.Inimigos).filter(([, d]) => d.Peso > 0 && L >= d.NivelMinimo);
+  let tot = lista.reduce((s, [, d]) => s + d.Peso, 0), r = rnd() * tot;
+  for (const [k, d] of lista) { r -= d.Peso; if (r <= 0) return k; }
+  return lista[0][0];
+}
+const SPR_TIPO = { Rato: 'rato', Aspirador: 'aspirador', Pepino: 'pepino', Chefe: 'chefe' };
+function criaInimigo(tipo, x, y, L) {
+  const d = C.Inimigos[tipo], s = escala(d, L);
+  const e = {
+    tipo, nome: d.Nome, x, y, vida: s.vida, vidaMax: s.vida, vel: s.vel, dano: s.dano,
+    alcance: d.AlcanceAtaque, recarga: d.Recarga, cd: 0.5, r: d.Raio, w: d.Largura, h: d.Altura,
+    atirador: !!d.Atirador, alcanceTiro: d.AlcanceTiro || 0, ideal: d.DistanciaIdeal || 0,
+    recargaTiro: d.RecargaTiro || 0, velProj: d.VelocidadeProjetil || 0, rajada: d.Rajada || 1,
+    shotCd: 1 + rnd(), burst: 0, burstT: 0, pontos: d.Pontos, spr: SPR[SPR_TIPO[tipo]],
+    flash: 0, awake: false, los: false, losT: rnd() * 0.2, strafe: 1, strafeT: 0, forceFlow: 0, anim: rnd() * 10, bite: 0,
+  };
+  enemies.push(e);
+  return e;
+}
+
+function montaNivel(L) {
+  const N = C.Nivel;
+  const tam = Math.min(N.TamanhoMax, N.TamanhoBase + N.TamanhoPorNivel * (L - 1));
+  MW = tam + 2; MH = tam + 2 + 3;
+  const top = 3;           // linha da borda de cima da arena
+  portalX = Math.floor(MW / 2); portalY = 1;
+  enemies = []; projectiles = []; pickups = []; particles = []; chefe = null; exitOpen = false;
+
+  const spawnX = portalX + 0.5, spawnY = MH - 2.5;
+  let ok = false, tries = 0;
+  while (!ok && tries++ < 40) {
+    map = new Uint8Array(MW * MH);
+    crateHP = new Float32Array(MW * MH);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const borda = x === 0 || x === MW - 1 || y <= top || y === MH - 1;
+      if (borda) map[y * MW + x] = ((x + y) % 7 === 0 && y > top) || (y === top && x % 6 === 0) ? PAREDE_NEON : PAREDE;
+    }
+    // Sala do portal + barreira de caixas
+    map[0 * MW + portalX] = PORTAL;
+    map[1 * MW + portalX] = VAZIO;
+    map[1 * MW + portalX - 1] = PAREDE_NEON; map[1 * MW + portalX + 1] = PAREDE_NEON;
+    crateMax = N.VidaCaixaBase + N.VidaCaixaPorNivel * (L - 1);
+    for (const y of [2, 3]) { map[y * MW + portalX] = BARREIRA; crateHP[y * MW + portalX] = crateMax; }
+
+    const livre = (x, y) => x >= 1 && y > top && x < MW - 1 && y < MH - 1 && map[y * MW + x] === VAZIO;
+    const longeDoSpawn = (x, y, m) => Math.hypot(x + 0.5 - spawnX, y + 0.5 - spawnY) > m;
+    const pertoDaSaida = (x, y) => Math.abs(x - portalX) <= 1 && y <= top + 3;
+    // Pilares
+    const nPil = N.PilaresBase + N.PilaresPorNivel * (L - 1);
+    for (let i = 0; i < nPil; i++) {
+      const big = rnd() < 0.35, x = 2 + Math.floor(rnd() * (MW - 5)), y = top + 2 + Math.floor(rnd() * (MH - top - 5));
+      const cells = big ? [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]] : [[x, y]];
+      if (cells.every(([a, b]) => livre(a, b) && longeDoSpawn(a, b, 3.5) && !pertoDaSaida(a, b)))
+        for (const [a, b] of cells) map[b * MW + a] = PILAR;
+    }
+    // Caixas de cobertura
+    for (let i = 0; i < N.CaixasCobertura; i++) {
+      const x = 1 + Math.floor(rnd() * (MW - 2)), y = top + 1 + Math.floor(rnd() * (MH - top - 2));
+      if (livre(x, y) && longeDoSpawn(x, y, 3) && !pertoDaSaida(x, y)) { map[y * MW + x] = CAIXA; crateHP[y * MW + x] = crateMax * 0.6; }
+    }
+    // Todos os espaços livres precisam ser alcançáveis a partir do spawn
+    const dist = bfs(Math.floor(spawnX), Math.floor(spawnY), true);
+    ok = true;
+    for (let y = top + 1; y < MH - 1 && ok; y++) for (let x = 1; x < MW - 1; x++) if (map[y * MW + x] === VAZIO && dist[y * MW + x] < 0) { ok = false; break; }
+  }
+
+  P.x = spawnX; P.y = spawnY; P.a = -Math.PI / 2;
+  P.mun = Math.max(P.mun, C.Arma.MunicaoMinimaNoNivel);
+
+  // Pontos livres aleatórios
+  const pontoLivre = (minD) => {
+    for (let i = 0; i < 400; i++) {
+      const x = 1 + Math.floor(rnd() * (MW - 2)), y = top + 1 + Math.floor(rnd() * (MH - top - 2));
+      if (map[y * MW + x] === VAZIO && Math.hypot(x + 0.5 - spawnX, y + 0.5 - spawnY) > minD) return [x + 0.5, y + 0.5];
+    }
+    return [portalX + 0.5, top + 1.5];
+  };
+
+  // Inimigos
+  let qtd = Math.min(N.InimigosMax, N.InimigosBase + N.InimigosPorNivel * (L - 1));
+  const ehChefe = L % N.ChefeACada === 0;
+  if (ehChefe) {
+    const [x, y] = [portalX + 0.5, top + 3.5];
+    chefe = criaInimigo('Chefe', x, y, L);
+    qtd = Math.floor(qtd / 2);
+  }
+  for (let i = 0; i < qtd; i++) { const [x, y] = pontoLivre(8); criaInimigo(escolheTipo(L), x, y, L); }
+
+  // Itens
+  for (let i = 0; i < N.ItensMunicao; i++) { const [x, y] = pontoLivre(2); pickups.push({ x, y, tipo: 'peixe' }); }
+  const nVida = Math.max(1, N.ItensVida - Math.floor((L - 1) / 3));
+  for (let i = 0; i < nVida; i++) { const [x, y] = pontoLivre(2); pickups.push({ x, y, tipo: 'sache' }); }
+
+  flowT = 0;
+  if (ehChefe) banner(`NÍVEL ${L}`, `CHEFE: ${C.Inimigos.Chefe.Nome}!`);
+  else banner(`NÍVEL ${L}`, L === 1 ? 'Limpe a arena!' : 'Mais rápido, mais forte...');
+  atualizaHUD(true);
+}
+
+function bfs(sx, sy, ignorarBarreira) {
+  const dist = new Int16Array(MW * MH).fill(-1);
+  const q = new Int32Array(MW * MH); let h = 0, t = 0;
+  if (sx < 0 || sy < 0 || sx >= MW || sy >= MH) return dist;
+  dist[sy * MW + sx] = 0; q[t++] = sy * MW + sx;
+  while (h < t) {
+    const i = q[h++], x = i % MW, y = (i / MW) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      const j = ny * MW + nx;
+      if (dist[j] >= 0) continue;
+      const c = map[j];
+      if (c !== VAZIO && !(ignorarBarreira && c === BARREIRA)) continue;
+      dist[j] = dist[i] + 1; q[t++] = j;
+    }
+  }
+  return dist;
+}
+
+// ---------------------------------------------------------------------------
+// Combate
+// ---------------------------------------------------------------------------
+function particula(x, y, z, spr, tam, vida, cresce = 1.5) { particles.push({ x, y, z, spr, w: tam, h: tam, t: vida, vida, cresce }); }
+
+function atira() {
+  const A = C.Arma, sem = P.mun <= 0;
+  P.fireCd = sem ? A.CadenciaSemMunicao : A.Cadencia;
+  if (!sem) P.mun--;
+  const ang = P.a + (rnd() - 0.5) * 2 * A.Espalhamento;
+  const p = {
+    x: P.x, y: P.y, z: 0.36, vx: Math.cos(ang) * A.VelocidadeTiro, vy: Math.sin(ang) * A.VelocidadeTiro,
+    dono: 'j', dano: sem ? A.DanoSemMunicao : A.Dano, spr: SPR.bola, w: sem ? 0.1 : 0.16, h: sem ? 0.1 : 0.16,
+    t: A.Alcance / A.VelocidadeTiro, vivo: true,
+  };
+  projectiles.push(p);
+  passoProjetil(p, 0.3 / A.VelocidadeTiro);
+  P.recoil = 1; P.mouth = 1;
+  if (sem) { sfx.fraco(); if (!P.avisouSem) { msg('Sem peixe! O gato está cansado...\nAche peixes azuis.', 2.5, '#9fd4ff'); P.avisouSem = true; } }
+  else { sfx.tiro(); P.avisouSem = false; if (rnd() < C.Som.ChanceMiado) sfx.miau(); }
+  atualizaHUD();
+}
+
+function tiroInimigo(e) {
+  const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1;
+  const spread = e.tipo === 'Chefe' ? (rnd() - 0.5) * 0.25 : (rnd() - 0.5) * 0.06;
+  const a = Math.atan2(dy, dx) + spread;
+  projectiles.push({
+    x: e.x + dx / d * (e.r + 0.1), y: e.y + dy / d * (e.r + 0.1), z: e.tipo === 'Chefe' ? 0.75 : 0.55,
+    vx: Math.cos(a) * e.velProj, vy: Math.sin(a) * e.velProj, dono: 'i', dano: e.dano,
+    spr: e.tipo === 'Chefe' ? SPR.poeira : SPR.semente, w: e.tipo === 'Chefe' ? 0.32 : 0.16, h: e.tipo === 'Chefe' ? 0.32 : 0.16,
+    t: 6, vivo: true,
+  });
+  sfx.inimigoTiro();
+}
+
+function passoProjetil(p, dt) {
+  const sp = Math.hypot(p.vx, p.vy), n = Math.max(1, Math.ceil(sp * dt / 0.08));
+  for (let s = 0; s < n && p.vivo; s++) {
+    p.x += p.vx * dt / n; p.y += p.vy * dt / n;
+    const cx = Math.floor(p.x), cy = Math.floor(p.y), c = cell(cx, cy);
+    if (c > 0) {
+      p.vivo = false;
+      if (p.dono === 'j' && (c === BARREIRA || c === CAIXA)) danoCaixa(cx, cy, p.dano, p);
+      else particula(p.x - p.vx * 0.004, p.y - p.vy * 0.004, p.z - 0.05, SPR.fumaca, 0.12, 0.2);
+      return;
+    }
+    if (p.dono === 'j') {
+      for (const e of enemies) if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + 0.12) { p.vivo = false; danoInimigo(e, p.dano); particula(p.x, p.y, p.z, SPR.bola, 0.14, 0.15, 3); return; }
+    } else if (Math.hypot(P.x - p.x, P.y - p.y) < C.Jogador.Raio + 0.08) { p.vivo = false; feriJogador(p.dano); return; }
+  }
+}
+
+function danoCaixa(cx, cy, dano, p) {
+  const i = cy * MW + cx;
+  crateHP[i] -= dano;
+  particula(p.x - p.vx * 0.005, p.y - p.vy * 0.005, p.z, SPR.lascas, 0.15, 0.25);
+  if (crateHP[i] <= 0) {
+    const era = map[i];
+    map[i] = VAZIO; flowT = 0;
+    pontos += 10;
+    particula(cx + 0.5, cy + 0.5, 0.1, SPR.lascas, 0.8, 0.45, 1.6);
+    particula(cx + 0.5, cy + 0.5, 0.2, SPR.fumaca, 0.6, 0.5, 1.8);
+    sfx.quebra();
+    if (era === CAIXA && rnd() < C.Itens.ChanceDropCaixa) pickups.push({ x: cx + 0.5, y: cy + 0.5, tipo: 'peixe' });
+    if (era === BARREIRA) {
+      const restam = map[2 * MW + portalX] === BARREIRA || map[3 * MW + portalX] === BARREIRA;
+      if (!restam) msg(exitOpen ? 'Caminho livre! Entre no portal!' : 'Caminho livre... mas o portal está fechado.\nAcabe com os inimigos!', 3, exitOpen ? '#7dffb0' : '#ffb0b0');
+    }
+    atualizaHUD();
+  } else sfx.caixa();
+}
+
+function danoInimigo(e, d) {
+  e.vida -= d; e.flash = 0.1; e.awake = true;
+  sfx.acerto();
+  if (e.vida <= 0) mataInimigo(e);
+}
+function mataInimigo(e) {
+  enemies.splice(enemies.indexOf(e), 1);
+  pontos += e.pontos;
+  const grande = e.tipo === 'Chefe';
+  particula(e.x, e.y, 0.05, SPR.fumaca, grande ? 1.8 : e.w * 0.8, grande ? 1 : 0.4, 1.4);
+  if (grande) for (let i = 0; i < 6; i++) particula(e.x + (rnd() - .5) * 1.5, e.y + (rnd() - .5) * 1.5, rnd() * .6, SPR.fumaca, 0.7, 0.6 + rnd() * .6, 2);
+  sfx.morre();
+  if (grande) { chefe = null; for (let i = 0; i < 3; i++) pickups.push({ x: e.x + (rnd() - .5), y: e.y + (rnd() - .5), tipo: i ? 'peixe' : 'sache' }); }
+  else if (rnd() < C.Itens.ChanceDropMunicao) pickups.push({ x: e.x, y: e.y, tipo: 'peixe' });
+  else if (rnd() < C.Itens.ChanceDropVida) pickups.push({ x: e.x, y: e.y, tipo: 'sache' });
+  if (enemies.length === 0) abreSaida();
+  atualizaHUD();
+}
+function abreSaida() {
+  exitOpen = true;
+  const restam = map[2 * MW + portalX] === BARREIRA || map[3 * MW + portalX] === BARREIRA;
+  msg(restam ? 'O PORTAL ABRIU!\nAtire nas caixas que tampam a saída.' : 'O PORTAL ABRIU! Entre nele!', 4, '#7dffb0');
+  sfx.portal();
+}
+function feriJogador(d) {
+  if (estado !== 'jogando') return;
+  P.vida -= d; P.hurt = 0.45;
+  sfx.dano();
+  if (P.vida <= 0) { P.vida = 0; fimDeJogo(); }
+  atualizaHUD();
+}
+
+// ---------------------------------------------------------------------------
+// Atualização
+// ---------------------------------------------------------------------------
+const keys = {};
+let mouseDown = false, girarMouse = 0;
+const toque = { ativo: false, jx: 0, jy: 0, olhar: 0, miau: false };
+
+function atualiza(dt) {
+  tempo += dt;
+  // --- jogador
+  const J = C.Jogador;
+  let fwd = 0, side = 0, turn = 0;
+  if (keys.KeyW || keys.ArrowUp) fwd += 1;
+  if (keys.KeyS || keys.ArrowDown) fwd -= 1;
+  if (keys.KeyD) side += 1;
+  if (keys.KeyA) side -= 1;
+  if (keys.ArrowLeft || keys.KeyQ) turn -= 1;
+  if (keys.ArrowRight || keys.KeyE) turn += 1;
+  fwd += -toque.jy; side += toque.jx;
+  const len = Math.hypot(fwd, side); if (len > 1) { fwd /= len; side /= len; }
+  P.a += turn * J.VelocidadeGiro * dt + girarMouse + toque.olhar;
+  girarMouse = 0; toque.olhar = 0;
+  const ca = Math.cos(P.a), sa = Math.sin(P.a);
+  const vx = (ca * fwd - sa * side) * J.Velocidade * dt, vy = (sa * fwd + ca * side) * J.Velocidade * dt;
+  moveObj(P, vx, vy, J.Raio);
+  P.moving = len > 0.1;
+  if (P.moving) P.bobT += dt * 11 * Math.min(1, len);
+  P.recoil = Math.max(0, P.recoil - dt * 7);
+  P.mouth = Math.max(0, P.mouth - dt * 6);
+  P.hurt = Math.max(0, P.hurt - dt);
+  P.pickFlash = Math.max(0, P.pickFlash - dt);
+
+  P.fireCd -= dt;
+  if ((mouseDown || keys.Space || toque.miau) && P.fireCd <= 0) atira();
+
+  // Portal
+  if (Math.floor(P.x) === portalX && Math.floor(P.y) === portalY) {
+    if (exitOpen) { proximoNivel(); return; }
+    if (!P.avisouPortal) { msg('O portal está fechado!\nAinda tem ' + enemies.length + ' inimigo(s).', 2.5, '#ffb0b0'); P.avisouPortal = true; }
+  } else P.avisouPortal = false;
+
+  // --- mapa de caminhos (BFS a partir do jogador)
+  flowT -= dt;
+  if (flowT <= 0) { flow = bfs(Math.floor(P.x), Math.floor(P.y), false); flowT = 0.3; }
+
+  // --- inimigos
+  for (const e of enemies) {
+    e.cd -= dt; e.shotCd -= dt; e.flash = Math.max(0, e.flash - dt); e.losT -= dt; e.forceFlow -= dt; e.bite = Math.max(0, e.bite - dt);
+    const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 0.001;
+    if (e.losT <= 0) {
+      e.los = d < C.Tela.Neblina * 1.4 && hasLOS(e.x, e.y, P.x, P.y);
+      e.losT = 0.12 + rnd() * 0.1;
+      if (e.los && d < 14) e.awake = true;
+    }
+    if (!e.awake) continue;
+    e.anim += dt * e.vel * 3;
+    const ux = dx / d, uy = dy / d;
+    let mx = 0, my = 0;
+    if (e.los && e.forceFlow <= 0) {
+      if (e.atirador) {
+        const radial = d > e.ideal + 1 ? 1 : d < e.ideal - 1 ? -1 : 0;
+        e.strafeT -= dt;
+        if (e.strafeT <= 0) { e.strafe = rnd() < 0.5 ? -1 : 1; e.strafeT = 0.8 + rnd() * 1.5; }
+        mx = ux * radial - uy * e.strafe * 0.8; my = uy * radial + ux * e.strafe * 0.8;
+      } else { mx = ux; my = uy; }
+    } else if (flow) {
+      const cx = Math.floor(e.x), cy = Math.floor(e.y);
+      let best = flow[cy * MW + cx], bx = -1, by = -1;
+      if (best < 0) best = 9999;
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const v = flow[(cy + oy) * MW + cx + ox];
+        if (v >= 0 && v < best) { best = v; bx = cx + ox; by = cy + oy; }
+      }
+      if (bx >= 0) { const tx = bx + 0.5 - e.x, ty = by + 0.5 - e.y, tl = Math.hypot(tx, ty) || 1; mx = tx / tl; my = ty / tl; }
+      else { mx = ux; my = uy; }
+    }
+    if (!e.atirador && d < e.r + J.Raio + 0.05) { mx = 0; my = 0; }
+    // separação entre inimigos
+    for (const o of enemies) {
+      if (o === e) continue;
+      const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy), min = e.r + o.r;
+      if (od < min && od > 0.001) { mx += ox / od * 0.8; my += oy / od * 0.8; }
+    }
+    const ml = Math.hypot(mx, my);
+    if (ml > 0.001) {
+      const want = e.vel * dt;
+      const moved = moveObj(e, mx / ml * want, my / ml * want, e.r);
+      if (moved < want * 0.3 && e.los && e.forceFlow <= 0) e.forceFlow = 0.7;
+    }
+    // ataque corpo a corpo
+    if (d <= e.alcance + e.r + J.Raio && e.cd <= 0) { e.cd = e.recarga; e.bite = 0.2; feriJogador(e.dano); }
+    // tiro
+    if (e.atirador && e.los && d <= e.alcanceTiro && e.shotCd <= 0) { e.shotCd = e.recargaTiro; e.burst = e.rajada; e.burstT = 0; }
+    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burstT = 0.14; e.burst--; tiroInimigo(e); } }
+    if (estado !== 'jogando') return;
+  }
+
+  // --- projéteis
+  for (const p of projectiles) { passoProjetil(p, dt); p.t -= dt; if (p.t <= 0) p.vivo = false; }
+  projectiles = projectiles.filter(p => p.vivo);
+  if (estado !== 'jogando') return;
+
+  // --- itens
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const it = pickups[i];
+    if (Math.hypot(it.x - P.x, it.y - P.y) > 0.5) continue;
+    if (it.tipo === 'peixe' && P.mun < C.Arma.MunicaoMax) {
+      P.mun = Math.min(C.Arma.MunicaoMax, P.mun + C.Itens.PeixeMunicao); pickups.splice(i, 1); sfx.item(); P.pickFlash = 0.25; msg('+' + C.Itens.PeixeMunicao + ' peixes', 1.2, '#9fd4ff');
+    } else if (it.tipo === 'sache' && P.vida < J.VidaMax) {
+      P.vida = Math.min(J.VidaMax, P.vida + C.Itens.SacheVida); pickups.splice(i, 1); sfx.item(); P.pickFlash = 0.25; msg('+' + C.Itens.SacheVida + ' de vida (sachê!)', 1.2, '#ffe680');
+    }
+    atualizaHUD();
+  }
+
+  // --- partículas
+  for (const q of particles) q.t -= dt;
+  particles = particles.filter(q => q.t > 0);
+
+  // --- mensagens
+  if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').textContent = ''; }
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').innerHTML = ''; }
+}
+
+function proximoNivel() {
+  pontos += C.Nivel.BonusNivel * nivel;
+  nivel++;
+  sfx.nivel();
+  montaNivel(nivel);
+}
+
+// ---------------------------------------------------------------------------
+// Desenho
+// ---------------------------------------------------------------------------
+const sprites = [];
+function desenha() {
+  const ca = Math.cos(P.a), sa = Math.sin(P.a);
+  const dirX = ca, dirY = sa, plX = -sa * PL, plY = ca * PL;
+  const bob = P.moving ? Math.sin(P.bobT) * 0.012 : 0;
+  const eye = 0.5 + bob, hz = H / 2;
+  const tChao = TEX.chao, tTeto = TEX.teto;
+
+  // Chão e teto
+  const r0x = dirX - plX, r0y = dirY - plY, r1x = dirX + plX, r1y = dirY + plY;
+  for (let y = 0; y < H; y++) {
+    const isFloor = y > hz;
+    const p = isFloor ? y - hz + 0.5 : hz - y - 0.5;
+    const rd = (isFloor ? eye : 1 - eye) * PS / p;
+    const f = fogF(rd);
+    const stx = rd * (r1x - r0x) / W, sty = rd * (r1y - r0y) / W;
+    let fx = P.x + rd * r0x, fy = P.y + rd * r0y;
+    const tex = isFloor ? tChao : tTeto;
+    let o = y * W;
+    for (let x = 0; x < W; x++, o++) {
+      const tx = ((fx - Math.floor(fx)) * TS) | 0, ty = ((fy - Math.floor(fy)) * TS) | 0;
+      buf[o] = shade(tex[(ty << 6) | tx], f);
+      fx += stx; fy += sty;
+    }
+  }
+
+  // Paredes
+  const portalTex = exitOpen ? TEX.portalAberto : TEX.portalFechado;
+  for (let x = 0; x < W; x++) {
+    const cam = 2 * x / W - 1;
+    const rx = dirX + plX * cam, ry = dirY + plY * cam;
+    let mx = Math.floor(P.x), my = Math.floor(P.y);
+    const ddx = Math.abs(1 / rx), ddy = Math.abs(1 / ry);
+    let stepX, stepY, sdx, sdy, side = 0, hit = 0;
+    if (rx < 0) { stepX = -1; sdx = (P.x - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - P.x) * ddx; }
+    if (ry < 0) { stepY = -1; sdy = (P.y - my) * ddy; } else { stepY = 1; sdy = (my + 1 - P.y) * ddy; }
+    for (let i = 0; i < 200; i++) {
+      if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; } else { sdy += ddy; my += stepY; side = 1; }
+      hit = cell(mx, my);
+      if (hit > 0) break;
+    }
+    const dist = side === 0 ? sdx - ddx : sdy - ddy;
+    zbuf[x] = dist;
+    let wx = side === 0 ? P.y + dist * ry : P.x + dist * rx;
+    wx -= Math.floor(wx);
+    let tx = (wx * TS) | 0;
+    if ((side === 0 && rx > 0) || (side === 1 && ry < 0)) tx = TS - 1 - tx;
+    let tex;
+    switch (hit) {
+      case PAREDE_NEON: tex = TEX.paredeNeon; break;
+      case PILAR: tex = TEX.pilar; break;
+      case BARREIRA: case CAIXA: {
+        const i = my * MW + mx, max = hit === BARREIRA ? crateMax : crateMax * 0.6, r = crateHP[i] / max;
+        tex = TEX.caixa[r > 0.66 ? 0 : r > 0.33 ? 1 : 2]; break;
+      }
+      case PORTAL: tex = portalTex; break;
+      default: tex = TEX.parede;
+    }
+    const lh = PS / dist;
+    const top = hz - (1 - eye) * lh, bot = hz + eye * lh;
+    const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(bot));
+    let f = fogF(dist) * (side ? 0.78 : 1);
+    if (hit === PORTAL) f = Math.max(f, 0.85);
+    const glow = hit === PAREDE_NEON;
+    const step = TS / lh;
+    let tyf = (y0 - top) * step;
+    for (let y = y0; y <= y1; y++) {
+      const ty = Math.min(TS - 1, tyf | 0); tyf += step;
+      let c;
+      if (hit === PORTAL) {
+        const k = (ty << 6) | tx;
+        if (PDIST[k] < 21) {
+          const sw = 0.5 + 0.5 * Math.sin(PANG[k] * 3 + PDIST[k] * 0.45 - tempo * 5);
+          const pc = exitOpen ? COR.SaidaAberta : COR.SaidaFechada, kk = 0.35 + sw * 0.65;
+          c = rgb(pc[0] * kk + 30 * sw, pc[1] * kk + 30 * sw, pc[2] * kk + 30 * sw);
+        } else c = portalTex[k];
+      } else c = tex[(ty << 6) | tx];
+      if (glow && ty >= 28 && ty <= 35) buf[y * W + x] = shade(c, Math.max(f, 0.9));
+      else buf[y * W + x] = shade(c, f);
+    }
+  }
+
+  // Sprites
+  sprites.length = 0;
+  for (const e of enemies) {
+    const andando = e.awake ? Math.abs(Math.sin(e.anim)) * 0.04 : 0;
+    sprites.push({ x: e.x, y: e.y, z: andando + (e.bite > 0 ? 0.05 : 0), w: e.w, h: e.h, spr: e.spr, flip: e.awake && Math.sin(e.anim * 0.5) > 0 && e.tipo !== 'Chefe', flash: e.flash > 0 });
+  }
+  for (const it of pickups) sprites.push({ x: it.x, y: it.y, z: 0.05 + Math.sin(tempo * 3 + it.x) * 0.04, w: 0.35, h: 0.35, spr: it.tipo === 'peixe' ? SPR.peixe : SPR.sache, glow: true });
+  for (const p of projectiles) sprites.push({ x: p.x, y: p.y, z: p.z - p.h / 2, w: p.w, h: p.h, spr: p.spr, glow: true, flip: ((tempo * 20) | 0) & 1 });
+  for (const q of particles) { const k = 1 + (1 - q.t / q.vida) * (q.cresce - 1); sprites.push({ x: q.x, y: q.y, z: q.z, w: q.w * k, h: q.h * k, spr: q.spr }); }
+  sprites.push({ x: portalX + 0.5, y: portalY + 0.5, z: 0.05, w: 0.7, h: 0.85, spr: exitOpen ? SPR.anelAberto : SPR.anelFechado, glow: true });
+
+  for (const s of sprites) s.d = (s.x - P.x) ** 2 + (s.y - P.y) ** 2;
+  sprites.sort((a, b) => b.d - a.d);
+  const inv = 1 / (plX * dirY - dirX * plY);
+  for (const s of sprites) {
+    const sx = s.x - P.x, sy = s.y - P.y;
+    const tx = inv * (dirY * sx - dirX * sy), ty = inv * (-plY * sx + plX * sy);
+    if (ty < 0.12) continue;
+    const scrX = (W / 2) * (1 + tx / ty);
+    const sw = s.w * PS / ty, sh = s.h * PS / ty;
+    const bottom = hz + (eye - s.z) * PS / ty, top = bottom - sh, left = scrX - sw / 2;
+    const x0 = Math.max(0, Math.ceil(left)), x1 = Math.min(W - 1, Math.floor(left + sw));
+    const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(bottom));
+    if (x0 > x1 || y0 > y1) continue;
+    let f = fogF(ty); if (s.glow) f = Math.max(f, 0.7);
+    const S = s.spr.S, data = s.spr.data;
+    for (let x = x0; x <= x1; x++) {
+      if (ty >= zbuf[x]) continue;
+      let u = ((x - left) / sw * S) | 0; if (u >= S) u = S - 1;
+      if (s.flip) u = S - 1 - u;
+      for (let y = y0; y <= y1; y++) {
+        let v = ((y - top) / sh * S) | 0; if (v >= S) v = S - 1;
+        let c = data[v * S + u];
+        if (!c) continue;
+        if (s.flash) c = whiten(c);
+        buf[y * W + x] = shade(c, f);
+      }
+    }
+  }
+
+  g.putImageData(img, 0, 0);
+  desenhaGato(g);
+  if (minimapa) desenhaMiniMapa(g);
+  if (P.hurt > 0) { g.fillStyle = `rgba(255,0,30,${Math.min(0.45, P.hurt)})`; g.fillRect(0, 0, W, H); }
+  if (P.pickFlash > 0) { g.fillStyle = `rgba(255,240,150,${P.pickFlash * 0.6})`; g.fillRect(0, 0, W, H); }
+  if (P.vida > 0 && P.vida <= 25) { g.fillStyle = `rgba(160,0,20,${0.12 + Math.sin(tempo * 6) * 0.08})`; g.fillRect(0, 0, W, H); }
+}
+
+// O gato na mão (perfil, olhando para a mira)
+function desenhaGato(x) {
+  const bx = P.moving ? Math.sin(P.bobT) * 5 : 0, by = P.moving ? Math.abs(Math.cos(P.bobT)) * 4 : 0;
+  const rc = P.recoil, m = P.mouth;
+  x.save();
+  x.translate(W * 0.69 + bx + rc * 4, H + 34 + by + rc * 10);
+  const k = H / 270 * 0.82; x.scale(k, k);
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  const LAR = '#f08a2c', ESC = '#b8561a', CONT = '#4a2000';
+  // rabo
+  line(x, [118, -30, 168, -48, 158, -112 + Math.sin(tempo * 3) * 10], CONT, 20);
+  line(x, [118, -30, 168, -48, 158, -112 + Math.sin(tempo * 3) * 10], LAR, 15);
+  // braço direito (manga)
+  poly(x, [92, 60, 160, 60, 140, -4, 98, -14], '#2b3a67', '#111a33', 3);
+  // corpo
+  ell(x, 55, -48, 92, 48, LAR, -0.32, CONT, 4);
+  ell(x, 40, -24, 62, 22, '#ffd6a0', -0.32);
+  for (let i = 0; i < 4; i++) line(x, [20 + i * 28, -92 + i * 9, 32 + i * 28, -64 + i * 9, 24 + i * 28, -42 + i * 8], ESC, 7);
+  // mão direita
+  ell(x, 116, -16, 24, 17, '#e8b48a', 0.4, '#7a4a2a', 2);
+  // cabeça
+  const hx = -36, hy = -104;
+  poly(x, [hx - 32, hy - 16, hx - 24, hy - 64, hx - 2, hy - 32], LAR, CONT, 4);
+  poly(x, [hx - 26, hy - 22, hx - 22, hy - 50, hx - 10, hy - 30], '#ff9ab8');
+  poly(x, [hx + 2, hy - 32, hx + 24, hy - 66, hx + 32, hy - 14], LAR, CONT, 4);
+  poly(x, [hx + 8, hy - 30, hx + 22, hy - 52, hx + 26, hy - 20], '#ff9ab8');
+  ell(x, hx, hy, 42, 40, LAR, 0, CONT, 4);
+  line(x, [hx - 6, hy - 38, hx - 2, hy - 22], ESC, 6); line(x, [hx + 8, hy - 38, hx + 10, hy - 22], ESC, 6); line(x, [hx + 22, hy - 30, hx + 20, hy - 16], ESC, 6);
+  // focinho
+  ell(x, hx - 30, hy + 14, 22, 17, '#fff1dc');
+  poly(x, [hx - 54, hy + 2, hx - 42, hy + 1, hx - 48, hy + 9], '#ff7aa8', '#7a2040', 1.5);
+  if (m > 0.05) {
+    ell(x, hx - 40, hy + 24, 13, 4 + m * 13, '#5a0f1e', 0, CONT, 2);
+    ell(x, hx - 40, hy + 28 + m * 6, 7, 3 + m * 3, '#ff6a8a');
+    poly(x, [hx - 50, hy + 16, hx - 46, hy + 16, hx - 48, hy + 22], '#fff'); poly(x, [hx - 34, hy + 16, hx - 30, hy + 16, hx - 32, hy + 22], '#fff');
+    // bola de pelo saindo
+    ell(x, hx - 56 - m * 20, hy + 18 - m * 30, 6 + m * 8, 6 + m * 8, '#d98a3a', 0, '#7a4a1a', 2);
+  } else line(x, [hx - 48, hy + 16, hx - 44, hy + 21, hx - 39, hy + 16, hx - 34, hy + 21, hx - 30, hy + 16], CONT, 2);
+  // olho
+  ell(x, hx - 14, hy - 8, 10, 13, '#6dff6d', 0, CONT, 2);
+  ell(x, hx - 15, hy - 7, 2.6, 10, '#000');
+  ell(x, hx - 11, hy - 13, 2.4, 2.4, '#fff');
+  // bigodes
+  for (const [a, b] of [[-4, -10], [6, 2], [16, 14]]) line(x, [hx - 40, hy + 10 + a * 0.4, hx - 82, hy + 4 + b], '#fff', 2);
+  // mão esquerda (manga + mão segurando por baixo)
+  poly(x, [-80, 60, -16, 60, -6, -12, -54, -24], '#2b3a67', '#111a33', 3);
+  ell(x, -26, -26, 26, 17, '#e8b48a', -0.3, '#7a4a2a', 2);
+  line(x, [-40, -36, -30, -40], '#7a4a2a', 2); line(x, [-36, -26, -22, -30], '#7a4a2a', 2);
+  x.restore();
+}
+
+function desenhaMiniMapa(x) {
+  const cs = Math.max(1, Math.floor(78 / Math.max(MW, MH)));
+  const ox = W - MW * cs - 6, oy = 26;
+  x.fillStyle = 'rgba(10,5,15,0.6)'; x.fillRect(ox - 2, oy - 2, MW * cs + 4, MH * cs + 4);
+  for (let y = 0; y < MH; y++) for (let xx = 0; xx < MW; xx++) {
+    const c = map[y * MW + xx];
+    if (!c) continue;
+    x.fillStyle = c === BARREIRA || c === CAIXA ? '#a06a3a' : c === PORTAL ? (exitOpen ? '#28ff78' : '#ff3030') : c === PILAR ? '#4a5a8a' : '#6a4a78';
+    x.fillRect(ox + xx * cs, oy + y * cs, cs, cs);
+  }
+  x.fillStyle = exitOpen ? '#28ff78' : '#ff3030'; x.fillRect(ox + portalX * cs, oy + portalY * cs, cs, cs);
+  x.fillStyle = '#ff4060';
+  for (const e of enemies) x.fillRect(ox + e.x * cs - 1, oy + e.y * cs - 1, e.tipo === 'Chefe' ? 4 : 2, e.tipo === 'Chefe' ? 4 : 2);
+  x.fillStyle = '#ffe060'; x.fillRect(ox + P.x * cs - 1, oy + P.y * cs - 1, 3, 3);
+  x.strokeStyle = '#ffe060'; x.lineWidth = 1; x.beginPath(); x.moveTo(ox + P.x * cs, oy + P.y * cs); x.lineTo(ox + (P.x + Math.cos(P.a) * 2.5) * cs, oy + (P.y + Math.sin(P.a) * 2.5) * cs); x.stroke();
+}
+
+// ---------------------------------------------------------------------------
+// HUD e mensagens
+// ---------------------------------------------------------------------------
+let msgT = 0, bannerT = 0;
+function msg(t, dur = 2, cor = '#fff') { const m = $('msg'); m.textContent = t; m.style.color = cor; msgT = dur; }
+function banner(t, sub) { $('banner').innerHTML = t + (sub ? `<small>${sub}</small>` : ''); bannerT = 2.4; }
+let hudCache = '';
+function atualizaHUD(force) {
+  const s = [nivel, enemies.length, pontos, P.mun, Math.ceil(P.vida), chefe ? Math.ceil(chefe.vida) : -1].join('|');
+  if (s === hudCache && !force) return;
+  hudCache = s;
+  $('hNivel').textContent = nivel; $('hInim').textContent = enemies.length; $('hPontos').textContent = pontos;
+  $('hMun').textContent = P.mun; $('hMun').style.color = P.mun <= 0 ? '#ff6a6a' : P.mun < 15 ? '#ffb060' : '#fff';
+  $('hVida').textContent = Math.ceil(P.vida);
+  $('hBarra').style.width = (100 * P.vida / C.Jogador.VidaMax) + '%';
+  $('pChefe').classList.toggle('oculto', !chefe);
+  if (chefe) { $('hChefeNome').textContent = chefe.nome; $('hChefeBarra').style.width = (100 * Math.max(0, chefe.vida) / chefe.vidaMax) + '%'; }
+}
+
+// ---------------------------------------------------------------------------
+// Fluxo: menu, pausa, fim
+// ---------------------------------------------------------------------------
+const ehToque = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches;
+if (ehToque) { $('ajudaPC').classList.add('oculto'); $('ajudaToque').classList.remove('oculto'); $('girar').classList.add('ativo'); }
+function mostraRecorde() { const t = recorde ? 'Recorde: ' + recorde + ' pts' : ''; $('recordeMenu').textContent = t; $('recordeFim').textContent = t; }
+mostraRecorde();
+
+function telas(qual) {
+  for (const id of ['telaMenu', 'telaPausa', 'telaFim']) $(id).classList.toggle('oculto', id !== qual);
+  $('hud').classList.toggle('oculto', !!qual && qual !== 'telaPausa');
+  $('toque').classList.toggle('oculto', !ehToque || !!qual);
+}
+function novoJogo() {
+  nivel = 1; pontos = 0;
+  P.vida = C.Jogador.VidaMax; P.mun = C.Arma.MunicaoInicial; P.fireCd = 0; P.hurt = 0;
+  montaNivel(1);
+  continuar();
+}
+function continuar() {
+  audioInit();
+  estado = 'jogando'; telas(null);
+  mouseDown = false;
+  if (!ehToque && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+}
+function pausa() {
+  if (estado !== 'jogando') return;
+  estado = 'pausado'; mouseDown = false; telas('telaPausa');
+  for (const k in keys) keys[k] = false;
+}
+function fimDeJogo() {
+  estado = 'morto'; mouseDown = false;
+  sfx.fim(); salvaRecorde(); mostraRecorde();
+  $('fimTexto').innerHTML = `Os inimigos venceram o gato no nível <b>${nivel}</b>.<br>Pontos: <b>${pontos}</b>`;
+  if (document.exitPointerLock) document.exitPointerLock();
+  setTimeout(() => telas('telaFim'), 700);
+}
+
+$('btnJogar').onclick = novoJogo;
+$('btnDeNovo').onclick = novoJogo;
+$('btnContinuar').onclick = continuar;
+$('btnPausa').addEventListener('touchstart', e => { e.preventDefault(); pausa(); });
+
+// ---------------------------------------------------------------------------
+// Entrada: teclado e mouse
+// ---------------------------------------------------------------------------
+let travado = false;
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (estado === 'jogando') pausa(); else if (estado === 'pausado') continuar(); return; }
+  if (e.code === 'KeyM') { minimapa = !minimapa; return; }
+  if (e.code === 'Enter' && estado !== 'jogando') { if (estado === 'pausado') continuar(); else if (estado === 'menu' || estado === 'morto') novoJogo(); return; }
+  keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; });
+canvas.addEventListener('mousedown', e => {
+  if (estado !== 'jogando') return;
+  if (!travado && !ehToque && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} }
+  if (e.button === 0) mouseDown = true;
+});
+addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
+addEventListener('mousemove', e => { if (travado && estado === 'jogando') girarMouse += e.movementX * C.Tela.SensibilidadeMouse; });
+document.addEventListener('pointerlockchange', () => {
+  const agora = document.pointerLockElement === canvas;
+  if (travado && !agora && estado === 'jogando') pausa();
+  travado = agora;
+});
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------------------------------------------------------------------------
+// Entrada: toque (celular/tablet)
+// ---------------------------------------------------------------------------
+(function () {
+  const joy = $('joy'), knob = $('joyKnob'), btn = $('btnMiau');
+  let joyId = null, lookId = null, lookX = 0, cx = 0, cy = 0, raio = 1;
+  joy.addEventListener('touchstart', e => {
+    e.preventDefault(); const t = e.changedTouches[0]; joyId = t.identifier;
+    const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; raio = r.width / 2; moveJoy(t);
+  }, { passive: false });
+  function moveJoy(t) {
+    let dx = (t.clientX - cx) / raio, dy = (t.clientY - cy) / raio; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    toque.jx = dx; toque.jy = dy; knob.style.transform = `translate(${dx * raio * 0.6}px,${dy * raio * 0.6}px)`;
+  }
+  btn.addEventListener('touchstart', e => { e.preventDefault(); audioInit(); toque.miau = true; btn.classList.add('on'); }, { passive: false });
+  const solta = e => { e.preventDefault(); toque.miau = false; btn.classList.remove('on'); };
+  btn.addEventListener('touchend', solta); btn.addEventListener('touchcancel', solta);
+  document.addEventListener('touchstart', e => {
+    if (estado !== 'jogando') return;
+    for (const t of e.changedTouches) if (t.target === canvas || t.target.closest('#hud') || t.target.id === 'toque') {
+      if (lookId === null && t.clientX > innerWidth * 0.35) { lookId = t.identifier; lookX = t.clientX; }
+    }
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) moveJoy(t);
+      else if (t.identifier === lookId) { toque.olhar += (t.clientX - lookX) * C.Tela.SensibilidadeToque; lookX = t.clientX; }
+    }
+    if (estado === 'jogando') e.preventDefault();
+  }, { passive: false });
+  const fim = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) { joyId = null; toque.jx = toque.jy = 0; knob.style.transform = ''; }
+      if (t.identifier === lookId) lookId = null;
+    }
+  };
+  document.addEventListener('touchend', fim); document.addEventListener('touchcancel', fim);
+})();
+
+// ---------------------------------------------------------------------------
+// Tamanho da tela e laço principal
+// ---------------------------------------------------------------------------
+function ajustaTela() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const el = $('jogo');
+  el.style.width = (W * k) + 'px'; el.style.height = (H * k) + 'px';
+  el.style.left = ((innerWidth - W * k) / 2) + 'px'; el.style.top = ((innerHeight - H * k) / 2) + 'px';
+}
+addEventListener('resize', ajustaTela); ajustaTela();
+
+// Fundo do menu: uma arena girando devagar
+nivel = 1; P.vida = C.Jogador.VidaMax; P.mun = C.Arma.MunicaoInicial;
+montaNivel(1); $('banner').innerHTML = ''; bannerT = 0;
+
+let ultimo = performance.now();
+function loop(agora) {
+  const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora;
+  if (estado === 'jogando') atualiza(dt);
+  else if (estado === 'menu') { P.a += dt * 0.15; tempo += dt; }
+  desenha();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// Ganchos para testes automáticos (não interferem no jogo)
+window.__gato = {
+  estado: () => ({ estado, nivel, pontos, vida: P.vida, mun: P.mun, inimigos: enemies.length, exitOpen, x: P.x, y: P.y, MW, MH }),
+  matarTodos: () => { for (const e of enemies.slice()) mataInimigo(e); },
+  irParaBarreira: () => { P.x = portalX + 0.5; P.y = 4.5; P.a = -Math.PI / 2; },
+  irParaPortal: () => { P.x = portalX + 0.5; P.y = portalY + 0.5; },
+  atualiza: (dt) => atualiza(dt),
+};
+})();
+
+</script>
+</body>
+</html>
