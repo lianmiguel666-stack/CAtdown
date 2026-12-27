@@ -655,7 +655,7 @@ function montaNivel(L) {
 
     const livre = (x, y) => x >= 1 && y > top && x < MW - 1 && y < MH - 1 && map[y * MW + x] === VAZIO;
     const longeDoSpawn = (x, y, m) => Math.hypot(x + 0.5 - spawnX, y + 0.5 - spawnY) > m;
-    const pertoDaSaida = (x, y) => Math.abs(x - portalX) <= 1 && y <= top + 3;
+    const pertoDaSaida = (x, y) => Math.abs(x - portalX) <= 1 && y <= top + 4; // o chefe nasce aqui e é maior que um bloco
     // Pilares
     const nPil = N.PilaresBase + N.PilaresPorNivel * (L - 1);
     for (let i = 0; i < nPil; i++) {
@@ -1186,7 +1186,9 @@ function atualizaHUD(force) {
 // ---------------------------------------------------------------------------
 // Fluxo: menu, pausa, fim
 // ---------------------------------------------------------------------------
-const ehToque = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches;
+// Notebook com tela de toque também tem 'ontouchstart': se o ponteiro principal é um mouse, joga como PC
+const temMouse = matchMedia('(hover:hover) and (pointer:fine)').matches;
+const ehToque = !temMouse && (('ontouchstart' in window) || navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches);
 if (ehToque) { $('ajudaPC').classList.add('oculto'); $('ajudaToque').classList.remove('oculto'); $('girar').classList.add('ativo'); }
 function mostraRecorde() { const t = recorde ? 'Recorde: ' + recorde + ' pts' : ''; $('recordeMenu').textContent = t; $('recordeFim').textContent = t; }
 mostraRecorde();
@@ -1218,7 +1220,7 @@ function fimDeJogo() {
   sfx.fim(); salvaRecorde(); mostraRecorde();
   $('fimTexto').innerHTML = `Os inimigos venceram o gato no nível <b>${nivel}</b>.<br>Pontos: <b>${pontos}</b>`;
   if (document.exitPointerLock) document.exitPointerLock();
-  setTimeout(() => telas('telaFim'), 700);
+  setTimeout(() => { if (estado === 'morto') telas('telaFim'); }, 700);
 }
 
 $('btnJogar').onclick = novoJogo;
@@ -1272,7 +1274,7 @@ addEventListener('contextmenu', e => e.preventDefault());
   btn.addEventListener('touchend', solta); btn.addEventListener('touchcancel', solta);
   document.addEventListener('touchstart', e => {
     if (estado !== 'jogando') return;
-    for (const t of e.changedTouches) if (t.target === canvas || t.target.closest('#hud') || t.target.id === 'toque') {
+    for (const t of e.changedTouches) if (!t.target.closest('#joy, #btnMiau, #btnPausa')) {
       if (lookId === null && t.clientX > innerWidth * 0.35) { lookId = t.identifier; lookX = t.clientX; }
     }
   }, { passive: true });
