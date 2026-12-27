@@ -27,3 +27,7 @@ Abra o `index.html` num editor de texto. Logo no começo tem o bloco `window.GAT
 ## Por dentro
 
 Motor "raycaster" escrito do zero em JavaScript com canvas. Texturas, inimigos, o gato e os sons são gerados por código, sem nenhuma imagem ou som copiado de outro jogo.
+
+## Créditos
+
+Criado por **Lian Evangelista**, com a ajuda do [Claude](https://claude.com), a IA da Anthropic, na verificação de bugs e nos testes.
